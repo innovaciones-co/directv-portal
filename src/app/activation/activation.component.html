@@ -1,0 +1,245 @@
+<div class="page" id="activacion">
+    <header class="page__header">
+        <p class="page__eyebrow">Activación</p>
+        <h1 class="page__title">Activa tu SIM DIRECTV</h1>
+        <p class="page__lead">En dos pasos: los datos de tu SIM y los del titular. Ten a la mano la tarjeta donde venía
+            tu SIM y tu documento de identidad.</p>
+    </header>
+
+    <ol class="flow-steps" aria-label="Progreso de tu activación">
+        @for (name of steps; track name; let i = $index) {
+        <li class="flow-steps__item" [class.flow-steps__item--done]="i < step()" [class.flow-steps__item--current]="i === step()"
+            [attr.aria-current]="i === step() ? 'step' : null">{{ name }}</li>
+        }
+    </ol>
+
+    @if (step() === 1) {
+    <button type="button" class="flow-back" (click)="back()">
+        <span class="material-icons" aria-hidden="true">arrow_back</span> Atrás
+    </button>
+    }
+
+    <div class="page__step">
+        @switch (step()) {
+
+        <!-- Step 1: serial + PUK -->
+        @case (0) {
+        <form class="flow-step flow-step--guide" (submit)="$event.preventDefault(); validateSim()" novalidate>
+            <div>
+                <p class="flow-step__eyebrow">Paso 1 de 2</p>
+                <h2 class="flow-step__title">Los datos de tu SIM</h2>
+                <p class="flow-step__hint">Están en la tarjeta plástica donde venía tu SIM.</p>
+
+                <label class="flow-field" for="iccid">
+                    <span class="flow-field__label">
+                        <span class="flow-tag"><span class="material-icons" aria-hidden="true">sim_card</span></span>
+                        Serial de la SIM (ICCID)
+                    </span>
+                    <input id="iccid" class="flow-input flow-input--digits" [class.flow-input--error]="simTouched() && !iccidOk()"
+                        type="text" inputmode="numeric" autocomplete="off" placeholder="Empieza por 89" maxlength="24"
+                        [value]="iccid()" (input)="onIccid($any($event.target))" aria-describedby="iccid-help">
+                    <span class="flow-help" id="iccid-help">
+                        @if (simTouched() && !iccidOk()) {
+                        <span class="flow-error">Escribe los 19 o 20 dígitos del serial; empieza por 89.</span>
+                        } @else {
+                        <span>El número largo bajo el código de barras</span>
+                        <span class="flow-count">{{ iccid().length }} dígitos</span>
+                        }
+                    </span>
+                </label>
+
+                <label class="flow-field flow-field--short" for="puk">
+                    <span class="flow-field__label">
+                        <span class="flow-tag flow-tag--accent"><span class="material-icons" aria-hidden="true">lock</span></span>
+                        Código PUK
+                    </span>
+                    <input id="puk" class="flow-input flow-input--digits" [class.flow-input--error]="simTouched() && !pukOk()"
+                        type="text" inputmode="numeric" autocomplete="off" placeholder="8 dígitos" maxlength="8"
+                        [value]="puk()" (input)="onPuk($any($event.target))" aria-describedby="puk-help">
+                    <span class="flow-help" id="puk-help">
+                        @if (simTouched() && !pukOk()) {
+                        <span class="flow-error">El PUK tiene 8 dígitos.</span>
+                        } @else {
+                        <span>Junto al PIN, en la misma tarjeta</span>
+                        <span class="flow-count">{{ puk().length }} de 8</span>
+                        }
+                    </span>
+                </label>
+
+                @if (error()) {
+                <p class="flow-alert" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
+                }
+
+                <button class="flow-button" type="submit" [disabled]="loading()">
+                    @if (loading()) {
+                    <span class="flow-spinner" aria-hidden="true"></span> Validando tu SIM...
+                    } @else {
+                    Continuar
+                    }
+                </button>
+            </div>
+
+            <div class="sim-guide" aria-hidden="true">
+                <div class="sim-card">
+                    <img class="sim-card__logo" src="/logos/dtv-logo-blue.svg" alt="">
+                    <span class="sim-card__chip"></span>
+                    <span class="sim-card__puk">PIN 0000 · PUK <b>########</b></span>
+                    <span class="sim-card__barcode"></span>
+                    <span class="sim-card__serial"><b>8957 •••• •••• •••• ••••</b></span>
+                </div>
+                <p class="sim-guide__caption">El serial está bajo el código de barras y el PUK junto al PIN</p>
+            </div>
+        </form>
+        }
+
+        <!-- Step 2: the holder's data -->
+        @case (1) {
+        <form (submit)="$event.preventDefault(); activate()" novalidate>
+            <section class="flow-step">
+                <div>
+                    <p class="flow-step__eyebrow">Paso 2 de 2</p>
+                    <h2 class="flow-step__title">Datos del titular</h2>
+                    <p class="flow-step__hint">La línea quedará a nombre de esta persona. Escríbelos como aparecen en el documento.</p>
+
+                    <div class="flow-grid">
+                        <label class="flow-field" for="given-name">
+                            <span class="flow-field__label">Nombres</span>
+                            <input id="given-name" class="flow-input" [class.flow-input--error]="invalid('givenName')" type="text"
+                                autocomplete="given-name" [value]="holder().givenName" (input)="set('givenName', $any($event.target).value)">
+                            @if (invalid('givenName')) {
+                            <span class="flow-help"><span class="flow-error">Escribe tus nombres.</span></span>
+                            }
+                        </label>
+                        <label class="flow-field" for="family-name">
+                            <span class="flow-field__label">Apellidos</span>
+                            <input id="family-name" class="flow-input" [class.flow-input--error]="invalid('familyName')" type="text"
+                                autocomplete="family-name" [value]="holder().familyName" (input)="set('familyName', $any($event.target).value)">
+                            @if (invalid('familyName')) {
+                            <span class="flow-help"><span class="flow-error">Escribe tus apellidos.</span></span>
+                            }
+                        </label>
+                    </div>
+
+                    <div class="flow-field" role="radiogroup" aria-labelledby="document-type-label">
+                        <span class="flow-field__label" id="document-type-label">Tipo de documento</span>
+                        <div class="flow-chips">
+                            @for (option of documentTypes; track option.value) {
+                            <button type="button" class="flow-chip" role="radio" [attr.aria-checked]="holder().documentType === option.value"
+                                (click)="set('documentType', option.value)">{{ option.label }}</button>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="flow-grid">
+                        <label class="flow-field" for="document-id">
+                            <span class="flow-field__label">Número de documento</span>
+                            <input id="document-id" class="flow-input flow-input--digits" [class.flow-input--error]="invalid('documentId')"
+                                type="text" inputmode="numeric" autocomplete="off" placeholder="Sin puntos" maxlength="12"
+                                [value]="holder().documentId" (input)="onDocumentId($any($event.target))">
+                            @if (invalid('documentId')) {
+                            <span class="flow-help"><span class="flow-error">Entre 5 y 12 dígitos, sin puntos.</span></span>
+                            }
+                        </label>
+                        <label class="flow-field" for="email">
+                            <span class="flow-field__label">Correo electrónico</span>
+                            <input id="email" class="flow-input" [class.flow-input--error]="invalid('email')" type="email"
+                                autocomplete="email" placeholder="nombre@ejemplo.com" [value]="holder().email"
+                                (input)="set('email', $any($event.target).value)">
+                            @if (invalid('email')) {
+                            <span class="flow-help"><span class="flow-error">Escribe un correo válido.</span></span>
+                            }
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <section class="flow-step">
+                <div>
+                    <h2 class="flow-step__title">Dirección</h2>
+                    <div class="flow-grid">
+                        <label class="flow-field" for="state">
+                            <span class="flow-field__label">Departamento</span>
+                            <select id="state" class="flow-input" [class.flow-input--error]="invalid('state')"
+                                (change)="set('state', $any($event.target).value)">
+                                <option value="" [selected]="!holder().state">Elige</option>
+                                @for (state of states; track state) {
+                                <option [value]="state" [selected]="holder().state === state">{{ state }}</option>
+                                }
+                            </select>
+                            @if (invalid('state')) {
+                            <span class="flow-help"><span class="flow-error">Elige el departamento.</span></span>
+                            }
+                        </label>
+                        <label class="flow-field" for="city">
+                            <span class="flow-field__label">Ciudad o municipio</span>
+                            <input id="city" class="flow-input" [class.flow-input--error]="invalid('city')" type="text"
+                                autocomplete="address-level2" [value]="holder().city" (input)="set('city', $any($event.target).value)">
+                            @if (invalid('city')) {
+                            <span class="flow-help"><span class="flow-error">Escribe la ciudad.</span></span>
+                            }
+                        </label>
+                    </div>
+                    <label class="flow-field" for="line1">
+                        <span class="flow-field__label">Dirección</span>
+                        <input id="line1" class="flow-input" [class.flow-input--error]="invalid('line1')" type="text"
+                            autocomplete="street-address" placeholder="Cra 00 # 00-00, apto, torre..." [value]="holder().line1"
+                            (input)="set('line1', $any($event.target).value)">
+                        @if (invalid('line1')) {
+                        <span class="flow-help"><span class="flow-error">Escribe tu dirección.</span></span>
+                        }
+                    </label>
+
+                    <label class="flow-check" [class.flow-check--error]="invalid('consent')" for="consent">
+                        <input id="consent" type="checkbox" [checked]="holder().consent" (change)="set('consent', $any($event.target).checked)">
+                        <span>Acepto las <a href="/legales/condiciones_generales_del_servicio_en_modalidad_prepago.pdf" target="_blank"
+                                rel="noopener">condiciones del servicio</a> y la <a href="/legales/politica_de_tratamiento_de_datos_personales.pdf"
+                                target="_blank" rel="noopener">política de tratamiento de datos</a>.</span>
+                    </label>
+
+                    @if (error()) {
+                    <p class="flow-alert" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
+                    }
+
+                    <button class="flow-button" type="submit" [disabled]="loading()">
+                        @if (loading()) {
+                        <span class="flow-spinner" aria-hidden="true"></span> Activando tu SIM...
+                        } @else {
+                        Activar mi SIM
+                        }
+                    </button>
+                </div>
+            </section>
+        </form>
+        }
+
+        <!-- Done -->
+        @case (2) {
+        <section class="flow-step done" aria-live="polite">
+            <span class="done__icon material-icons" aria-hidden="true">check_circle</span>
+            <h2 class="flow-step__title">¡Tu SIM DIRECTV está activa!</h2>
+            @if (number()) {
+            <p>Tu número es</p>
+            <p class="done__number">{{ numberLabel() }}</p>
+            <p>Pon la SIM en tu celular y reinícialo. Para navegar y hablar, activa un plan.</p>
+            } @else if (numberPending()) {
+            <p><span class="flow-spinner flow-spinner--dark done__wait" aria-hidden="true"></span> Estamos asignando tu número...</p>
+            } @else {
+            <p>Tu número te llegará en un mensaje de texto cuando pongas la SIM en tu celular. Para navegar y hablar,
+                activa un plan.</p>
+            }
+            <div class="flow-actions">
+                <a class="flow-button" routerLink="/plans">Ver planes</a>
+                <a class="flow-link" routerLink="/port-on" [state]="portabilityStart()">¿Quieres traer tu número de otro operador?</a>
+            </div>
+            <p class="done__more"><button class="flow-link" type="button" (click)="activateAnother()">Activar otra SIM</button></p>
+        </section>
+        }
+        }
+    </div>
+
+    <p class="page__help">
+        <span class="material-icons" aria-hidden="true">support_agent</span>
+        <span>¿Necesitas ayuda? Llama a la línea de atención <a href="tel:018000423690">01 8000 423 690</a>. Si
+            sales de la página, al volver sigues donde ibas.</span>
+    </p>
+</div>

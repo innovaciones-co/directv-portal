@@ -45,7 +45,7 @@
     <div class="page__step">
         @switch (step()) {
         @case (0) {
-        <dtv-sim-step [initial]="sim()" (done)="onSim($event)" />
+        <dtv-sim-step [initial]="sim()" [prefill]="prefill()" (done)="onSim($event)" />
         }
         @case (1) {
         <dtv-donor-step [sim]="sim()!" [initial]="donor()" (done)="onDonor($event)" />

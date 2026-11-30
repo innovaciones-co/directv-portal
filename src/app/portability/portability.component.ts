@@ -37,9 +37,17 @@ export class PortabilityComponent {
   donor = signal<DonorData | null>(null);
   customer = signal<Partial<CustomerData> | null>(null);
   sent = signal<{ number: string; date: string } | null>(null);
+  /** From "¿Quieres traer tu número?" after activating a SIM (router state). */
+  prefill = signal<{ directvNumber?: string; simDigits?: string } | null>(null);
 
   constructor() {
     this.restore();
+    if (this.browser && !this.sim()) {
+      const state = history.state ?? {};
+      if (state.directvNumber || state.simDigits) {
+        this.prefill.set({ directvNumber: state.directvNumber, simDigits: state.simDigits });
+      }
+    }
     effect(() => {
       const draft: Draft = { step: this.step(), sim: this.sim(), donor: this.donor(), customer: this.customer() };
       if (!this.browser || this.sent()) return;
