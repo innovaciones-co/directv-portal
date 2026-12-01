@@ -10,20 +10,27 @@ import { formatPhone, onlyDigits } from '../portability/digits';
 const DRAFT_KEY = 'dtv.activation';
 
 interface Draft {
-  step: number;
+  step: number;            // 0 SIM, 1 document, 2 data, 3 activated
   pass: string | null;
   simDigits: string;       // last 4 of the serial, to start a port-in from the success screen
+  iccid: string;           // shown (disabled) once validated
   holder: HolderData;
+  addressExtra: string;
 }
 
 const EMPTY_HOLDER: HolderData = {
-  givenName: '', familyName: '', documentType: 'ID', documentId: '', email: '',
+  givenName: '', familyName: '', documentType: '', documentId: '', email: '',
   state: '', city: '', line1: '', consent: false,
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/** "Activa tu SIM DIRECTV": serial + PUK, the holder's data, then the new number. */
+type Field = keyof HolderData | 'addressExtra';
+
+/**
+ * "Activa tu SIM DIRECTV", laid out like LOV's: three steps (SIM, document, data) whose forms stay
+ * on the page as they're completed, then a success card with the new number.
+ */
 @Component({
   selector: 'app-activation',
   standalone: true,
@@ -37,7 +44,11 @@ export class ActivationComponent {
   private service = inject(ActivationService);
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  readonly steps = ['Tu SIM', 'Tus datos', '¡Lista!'];
+  readonly steps = [
+    { n: 1, label: 'Tu SIM' },
+    { n: 2, label: 'Tu documento' },
+    { n: 3, label: 'Tus datos' },
+  ];
   readonly states = COLOMBIA_STATES;
   readonly documentTypes = [
     { label: 'Cédula de ciudadanía', value: 'ID' as const },
@@ -48,23 +59,28 @@ export class ActivationComponent {
   pass = signal<string | null>(null);
   simDigits = signal('');
   holder = signal<HolderData>({ ...EMPTY_HOLDER });
+  addressExtra = signal('');
 
-  // Step 1
+  /** 1-based, for the progress tabs. */
+  readonly currentStep = computed(() => Math.min(this.step(), 2) + 1);
+
+  // Step 1: serial + PUK
   iccid = signal('');
   puk = signal('');
   simTouched = signal(false);
   readonly iccidOk = computed(() => /^89\d{17,18}$/.test(this.iccid()));
   readonly pukOk = computed(() => /^\d{8}$/.test(this.puk()));
 
-  // Step 2
+  // Steps 2 and 3
+  documentTouched = signal(false);
   dataTouched = signal(false);
 
   loading = signal(false);
   error = signal('');
 
-  // Step 3: the number, once the platform assigns it.
+  // Activated: the number, once the platform assigns it.
   number = signal<string | null>(null);
-  numberPending = signal(false);
+  numberState = signal<'loading' | 'success' | 'slow'>('loading');
   readonly numberLabel = computed(() => (this.number() ? formatPhone(this.number()!) : ''));
 
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -72,7 +88,10 @@ export class ActivationComponent {
   constructor() {
     this.restore();
     effect(() => {
-      const draft: Draft = { step: this.step(), pass: this.pass(), simDigits: this.simDigits(), holder: this.holder() };
+      const draft: Draft = {
+        step: this.step(), pass: this.pass(), simDigits: this.simDigits(), iccid: this.step() > 0 ? this.iccid() : '',
+        holder: this.holder(), addressExtra: this.addressExtra(),
+      };
       if (!this.browser) return;
       try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* no storage (private mode) */ }
     });
@@ -101,7 +120,7 @@ export class ActivationComponent {
       this.pass.set(pass);
       this.simDigits.set(this.iccid().slice(-4));
       this.puk.set('');
-      this.goTo(1);
+      this.goTo(1, 'documento');
     } catch (error) {
       this.error.set(activationError(error));
     } finally {
@@ -109,7 +128,7 @@ export class ActivationComponent {
     }
   }
 
-  // ---------- Step 2: the holder's data
+  // ---------- Steps 2 and 3: the holder's data
   set<K extends keyof HolderData>(key: K, value: HolderData[K]): void {
     this.holder.update(holder => ({ ...holder, [key]: value }));
   }
@@ -118,9 +137,10 @@ export class ActivationComponent {
     this.set('documentId', onlyDigits(field, 12));
   }
 
-  invalid(key: keyof HolderData): boolean {
-    if (!this.dataTouched()) return false;
+  invalid(key: Field): boolean {
     const h = this.holder();
+    const documentField = ['documentType', 'documentId', 'givenName', 'familyName'].includes(key);
+    if (documentField ? !this.documentTouched() : !this.dataTouched()) return false;
     switch (key) {
       case 'givenName': return h.givenName.trim().length < 2;
       case 'familyName': return h.familyName.trim().length < 2;
@@ -135,22 +155,34 @@ export class ActivationComponent {
     }
   }
 
+  confirmDocument(): void {
+    this.documentTouched.set(true);
+    this.error.set('');
+    if ((['documentType', 'documentId', 'givenName', 'familyName'] as Field[]).some(field => this.invalid(field))) return;
+    this.goTo(2, 'datos');
+  }
+
   async activate(): Promise<void> {
     this.dataTouched.set(true);
     this.error.set('');
-    const fields: (keyof HolderData)[] = ['givenName', 'familyName', 'documentType', 'documentId', 'email', 'state', 'city', 'line1', 'consent'];
-    if (fields.some(field => this.invalid(field))) return;
+    if ((['email', 'state', 'city', 'line1', 'consent'] as Field[]).some(field => this.invalid(field))) return;
 
     const pass = this.pass();
     if (!activationPassValid(pass)) {
-      this.error.set('Tu validación venció. Vuelve al paso anterior y valida de nuevo el serial y el PUK de tu SIM.');
+      this.error.set('Tu validación venció. Vuelve a escribir el serial y el PUK de tu SIM.');
+      this.goTo(0, 'activacion');
       return;
     }
 
+    // "Información complementaria" goes with the address, as one line.
+    const extra = this.addressExtra().trim();
+    const holder = { ...this.holder(), line1: extra ? `${this.holder().line1.trim()}, ${extra}` : this.holder().line1 };
+
     this.loading.set(true);
     try {
-      await this.service.activate(pass!, this.holder());
-      this.goTo(2);
+      await this.service.activate(pass!, holder);
+      this.step.set(3);
+      if (this.browser) window.scrollTo({ top: 0, behavior: 'smooth' });
       this.fetchNumber();
     } catch (error) {
       this.error.set(activationError(error));
@@ -159,23 +191,34 @@ export class ActivationComponent {
     }
   }
 
-  // ---------- Step 3: the number (it can take a moment to be assigned)
+  /** Goes back to change something: the later steps' data stays. */
+  edit(step: number): void {
+    if (step === 0) {
+      this.pass.set(null);
+      this.puk.set('');
+      this.simTouched.set(false);
+    }
+    this.error.set('');
+    this.goTo(step, step === 0 ? 'activacion' : 'documento');
+  }
+
+  // ---------- Activated: the number (it can take a moment to be assigned)
   private async fetchNumber(attempt = 0): Promise<void> {
     const pass = this.pass();
     if (!this.browser || !pass) return;
-    this.numberPending.set(true);
+    this.numberState.set('loading');
     try {
       const number = await this.service.number(pass);
       if (number) {
         this.number.set(number);
-        this.numberPending.set(false);
+        this.numberState.set('success');
         return;
       }
     } catch { /* try again below */ }
-    if (attempt < 10) {
+    if (attempt < 20) {
       this.pollTimer = setTimeout(() => this.fetchNumber(attempt + 1), 3000);
     } else {
-      this.numberPending.set(false);
+      this.numberState.set('slow');
     }
   }
 
@@ -184,7 +227,7 @@ export class ActivationComponent {
     this.pollTimer = null;
   }
 
-  /** For "Trae tu número": the port-in starts with this line's number and serial digits. */
+  /** For "Inicia una portabilidad": the port-in starts with this line's number and serial digits. */
   readonly portabilityStart = computed(() => ({ directvNumber: this.number() ?? undefined, simDigits: this.simDigits() }));
 
   activateAnother(): void {
@@ -193,23 +236,22 @@ export class ActivationComponent {
     this.pass.set(null);
     this.simDigits.set('');
     this.holder.set({ ...EMPTY_HOLDER });
+    this.addressExtra.set('');
     this.iccid.set('');
     this.puk.set('');
     this.simTouched.set(false);
+    this.documentTouched.set(false);
     this.dataTouched.set(false);
     this.number.set(null);
     this.error.set('');
-    this.goTo(0);
+    this.goTo(0, 'activacion');
   }
 
-  back(): void {
-    this.error.set('');
-    this.goTo(0);
-  }
-
-  private goTo(step: number): void {
+  private goTo(step: number, anchor: string): void {
     this.step.set(step);
-    if (this.browser) document.getElementById('activacion')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!this.browser) return;
+    // After the new form is on the page.
+    setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
 
   private restore(): void {
@@ -218,15 +260,17 @@ export class ActivationComponent {
     try { draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return; }
     if (!draft) return;
     this.holder.set({ ...EMPTY_HOLDER, ...draft.holder });
+    this.addressExtra.set(draft.addressExtra ?? '');
     this.simDigits.set(draft.simDigits ?? '');
-    if (draft.step === 2 && draft.pass) {
+    if (draft.step === 3 && draft.pass) {
       // Already activated: show the number again.
       this.pass.set(draft.pass);
-      this.step.set(2);
+      this.step.set(3);
       this.fetchNumber();
-    } else if (draft.step === 1 && activationPassValid(draft.pass)) {
+    } else if (draft.step >= 1 && activationPassValid(draft.pass)) {
       this.pass.set(draft.pass);
-      this.step.set(1);
+      this.iccid.set(draft.iccid ?? '');
+      this.step.set(Math.min(draft.step, 2));
     }
   }
 }
