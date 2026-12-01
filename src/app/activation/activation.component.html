@@ -75,18 +75,23 @@
             <h3 class="sim-step__title">Datos de tu SIM DIRECTV</h3>
             <p class="sim-step__hint">Los encuentras en la tarjeta plástica donde venía tu SIM.</p>
 
-            <label class="field" for="iccid">
+            <label class="field" for="iccid-suffix">
                 <span class="field__label"><span class="field__tag">A</span> Serial de la SIM</span>
-                <input id="iccid" class="field__input" [class.field__input--error]="simTouched() && !iccidOk()" type="text"
-                    inputmode="numeric" autocomplete="off" placeholder="89__ ____ ____ ____ ____" maxlength="24"
-                    [value]="iccid()" (input)="onIccid($any($event.target))" [disabled]="step() > 0"
-                    aria-describedby="iccid-help">
+                <span class="serial" [class.serial--error]="simTouched() && !iccidOk()">
+                    <span class="serial__prefix" title="Esta parte es igual en todas las SIM DIRECTV">
+                        <span class="material-icons" aria-hidden="true">lock</span>
+                        {{ prefix }}
+                    </span>
+                    <input id="iccid-suffix" class="serial__input" type="text" inputmode="numeric" autocomplete="off"
+                        placeholder="______" [attr.maxlength]="suffixLength + prefix.length" [value]="serialSuffix()"
+                        (input)="onSerialSuffix($any($event.target))" [disabled]="step() > 0" aria-describedby="iccid-help">
+                </span>
                 <span class="field__help" id="iccid-help">
                     @if (simTouched() && !iccidOk()) {
-                    <span class="field__error">Escribe los 19 o 20 dígitos del serial; empieza por 89.</span>
+                    <span class="field__error">Escribe los {{ suffixLength }} dígitos que van después de {{ prefix }}.</span>
                     } @else {
-                    <span>Escribe <strong>todos los dígitos</strong> del serial</span>
-                    <span class="count">{{ iccid().length }} dígitos</span>
+                    <span>Escribe solo los <strong>últimos {{ suffixLength }} dígitos</strong> del serial</span>
+                    <span class="count">{{ serialSuffix().length }} de {{ suffixLength }}</span>
                     }
                 </span>
             </label>
@@ -134,7 +139,7 @@
                 <span class="sim-card__chip"></span>
                 <span class="sim-card__marker sim-card__marker--a">A</span>
                 <span class="sim-card__barcode"></span>
-                <span class="sim-card__serial">89<b>##################</b></span>
+                <span class="sim-card__serial">{{ prefix }}<b>######</b></span>
             </div>
             <div class="sim-card sim-card--back">
                 <span class="sim-card__side">Parte de atrás</span>

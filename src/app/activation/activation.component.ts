@@ -23,6 +23,10 @@ const EMPTY_HOLDER: HolderData = {
   state: '', city: '', line1: '', consent: false,
 };
 
+/** Every DIRECTV SIM's serial starts like this; the customer types only the last digits. */
+export const ICCID_PREFIX = '8957777200232';
+export const SERIAL_SUFFIX_LENGTH = 6;
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 type Field = keyof HolderData | 'addressExtra';
@@ -38,7 +42,8 @@ type Field = keyof HolderData | 'addressExtra';
   templateUrl: './activation.component.html',
   styleUrl: './activation.component.scss',
   // The draft is read in the browser only: the server's (empty) first step isn't reused.
-  host: { ngSkipHydration: 'true' },
+  // Styles: src/styles/_activation.scss, under this class.
+  host: { ngSkipHydration: 'true', class: 'dtv-activation' },
 })
 export class ActivationComponent {
   private service = inject(ActivationService);
@@ -65,10 +70,13 @@ export class ActivationComponent {
   readonly currentStep = computed(() => Math.min(this.step(), 2) + 1);
 
   // Step 1: serial + PUK
-  iccid = signal('');
+  readonly prefix = ICCID_PREFIX;
+  readonly suffixLength = SERIAL_SUFFIX_LENGTH;
+  serialSuffix = signal('');
+  readonly iccid = computed(() => ICCID_PREFIX + this.serialSuffix());
   puk = signal('');
   simTouched = signal(false);
-  readonly iccidOk = computed(() => /^89\d{17,18}$/.test(this.iccid()));
+  readonly iccidOk = computed(() => this.serialSuffix().length === SERIAL_SUFFIX_LENGTH);
   readonly pukOk = computed(() => /^\d{8}$/.test(this.puk()));
 
   // Steps 2 and 3
@@ -99,8 +107,9 @@ export class ActivationComponent {
   }
 
   // ---------- Step 1: serial + PUK
-  onIccid(field: HTMLInputElement): void {
-    this.iccid.set(onlyDigits(field, 20));
+  /** A pasted whole serial keeps its last digits (the ones asked for). */
+  onSerialSuffix(field: HTMLInputElement): void {
+    this.serialSuffix.set(onlyDigits(field, SERIAL_SUFFIX_LENGTH, 'last'));
     this.error.set('');
   }
 
@@ -237,7 +246,7 @@ export class ActivationComponent {
     this.simDigits.set('');
     this.holder.set({ ...EMPTY_HOLDER });
     this.addressExtra.set('');
-    this.iccid.set('');
+    this.serialSuffix.set('');
     this.puk.set('');
     this.simTouched.set(false);
     this.documentTouched.set(false);
@@ -269,7 +278,7 @@ export class ActivationComponent {
       this.fetchNumber();
     } else if (draft.step >= 1 && activationPassValid(draft.pass)) {
       this.pass.set(draft.pass);
-      this.iccid.set(draft.iccid ?? '');
+      this.serialSuffix.set((draft.iccid ?? '').slice(-SERIAL_SUFFIX_LENGTH));
       this.step.set(Math.min(draft.step, 2));
     }
   }
