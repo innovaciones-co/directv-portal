@@ -12,6 +12,8 @@ export class SimStepComponent implements OnInit {
   private service = inject(PortabilityService);
 
   initial = input<SimData | null>(null);
+  /** Coming from a just-activated SIM: its number and serial digits, to only press Continuar. */
+  prefill = input<{ directvNumber?: string; simDigits?: string } | null>(null);
   done = output<SimData>();
 
   readonly simDigitsLength = 4;
@@ -26,9 +28,13 @@ export class SimStepComponent implements OnInit {
 
   ngOnInit(): void {
     const initial = this.initial();
+    const prefill = this.prefill();
     if (initial) {
       this.number.set(initial.directvNumber);
       this.simDigits.set(initial.simDigits);
+    } else if (prefill) {
+      this.number.set(/^3\d{9}$/.test(prefill.directvNumber ?? '') ? prefill.directvNumber! : '');
+      this.simDigits.set(/^\d{4}$/.test(prefill.simDigits ?? '') ? prefill.simDigits! : '');
     }
   }
 

@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
 import { PortabilityComponent } from './portability/portability.component';
+import { ActivationComponent } from './activation/activation.component';
 import { TheftComponent } from './components/theft/theft.component';
 import { PqrComponent } from './components/pqr/pqr.component';
 import { QuienesSomosComponent } from './components/quienes-somos/quienes-somos.component';
@@ -14,6 +15,7 @@ import { HomologationComponent } from './components/homologation/homologation.co
 
 const routes: Routes = [
   { path: 'port-on', component: PortabilityComponent, title: 'Pórtate a DIRECTV' },
+  { path: 'activar-sim', component: ActivationComponent, title: 'Activa tu SIM DIRECTV' },
   // The old second and "resume" pages: the guided port-in remembers where the customer left.
   { path: 'portin-request', redirectTo: '/port-on' },
   { path: 'port-on-continue', redirectTo: '/port-on' },
