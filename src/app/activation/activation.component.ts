@@ -16,6 +16,9 @@ interface Draft {
   iccid: string;           // shown (disabled) once validated
   holder: HolderData;
   addressExtra: string;
+  identityCheck?: boolean;  // the backend checks the ID card with TransUnion
+  verified?: boolean;       // ...and it did: the names came from there
+  issueDate?: string;
 }
 
 const EMPTY_HOLDER: HolderData = {
@@ -29,7 +32,7 @@ export const SERIAL_SUFFIX_LENGTH = 6;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-type Field = keyof HolderData | 'addressExtra';
+type Field = keyof HolderData | 'addressExtra' | 'issueDate';
 
 /**
  * "Activa tu SIM DIRECTV", laid out like LOV's: three steps (SIM, document, data) whose forms stay
@@ -79,6 +82,14 @@ export class ActivationComponent {
   readonly iccidOk = computed(() => this.serialSuffix().length === SERIAL_SUFFIX_LENGTH);
   readonly pukOk = computed(() => /^\d{8}$/.test(this.puk()));
 
+  // Step 2: with a cédula, the backend checks it with TransUnion (number + issue date) and the
+  // names come from there; otherwise the holder types them.
+  identityCheck = signal(false);
+  verified = signal(false);
+  issueDate = signal('');
+  readonly today = new Date().toISOString().slice(0, 10);
+  readonly checksIdentity = computed(() => this.identityCheck() && this.holder().documentType === 'ID');
+
   // Steps 2 and 3
   documentTouched = signal(false);
   dataTouched = signal(false);
@@ -99,6 +110,7 @@ export class ActivationComponent {
       const draft: Draft = {
         step: this.step(), pass: this.pass(), simDigits: this.simDigits(), iccid: this.step() > 0 ? this.iccid() : '',
         holder: this.holder(), addressExtra: this.addressExtra(),
+        identityCheck: this.identityCheck(), verified: this.verified(), issueDate: this.issueDate(),
       };
       if (!this.browser) return;
       try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* no storage (private mode) */ }
@@ -125,8 +137,9 @@ export class ActivationComponent {
 
     this.loading.set(true);
     try {
-      const pass = await this.service.validateSim(this.iccid(), this.puk());
+      const { pass, identityCheck } = await this.service.validateSim(this.iccid(), this.puk());
       this.pass.set(pass);
+      this.identityCheck.set(identityCheck);
       this.simDigits.set(this.iccid().slice(-4));
       this.puk.set('');
       this.goTo(1, 'documento');
@@ -140,19 +153,35 @@ export class ActivationComponent {
   // ---------- Steps 2 and 3: the holder's data
   set<K extends keyof HolderData>(key: K, value: HolderData[K]): void {
     this.holder.update(holder => ({ ...holder, [key]: value }));
+    if (key === 'documentType') this.unverify();
   }
 
   onDocumentId(field: HTMLInputElement): void {
     this.set('documentId', onlyDigits(field, 12));
+    this.unverify();
+  }
+
+  onIssueDate(value: string): void {
+    this.issueDate.set(value);
+    this.error.set('');
+    this.unverify();
+  }
+
+  /** The document changed after TransUnion checked it: its names no longer apply. */
+  private unverify(): void {
+    if (!this.verified()) return;
+    this.verified.set(false);
+    this.holder.update(holder => ({ ...holder, givenName: '', familyName: '' }));
   }
 
   invalid(key: Field): boolean {
     const h = this.holder();
-    const documentField = ['documentType', 'documentId', 'givenName', 'familyName'].includes(key);
+    const documentField = ['documentType', 'documentId', 'givenName', 'familyName', 'issueDate'].includes(key);
     if (documentField ? !this.documentTouched() : !this.dataTouched()) return false;
     switch (key) {
-      case 'givenName': return h.givenName.trim().length < 2;
-      case 'familyName': return h.familyName.trim().length < 2;
+      case 'givenName': return !this.checksIdentity() && h.givenName.trim().length < 2;
+      case 'familyName': return !this.checksIdentity() && h.familyName.trim().length < 2;
+      case 'issueDate': return this.checksIdentity() && !(/^\d{4}-\d{2}-\d{2}$/.test(this.issueDate()) && this.issueDate() <= this.today);
       case 'documentType': return !h.documentType;
       case 'documentId': return !/^\d{5,12}$/.test(h.documentId);
       case 'email': return !EMAIL.test(h.email.trim());
@@ -164,11 +193,41 @@ export class ActivationComponent {
     }
   }
 
-  confirmDocument(): void {
+  async confirmDocument(): Promise<void> {
     this.documentTouched.set(true);
     this.error.set('');
-    if ((['documentType', 'documentId', 'givenName', 'familyName'] as Field[]).some(field => this.invalid(field))) return;
-    this.goTo(2, 'datos');
+    const fields: Field[] = ['documentType', 'documentId', 'givenName', 'familyName', 'issueDate'];
+    if (fields.some(field => this.invalid(field))) return;
+
+    const pass = this.pass();
+    if (!activationPassValid(pass)) {
+      this.error.set('Tu validación venció. Vuelve a escribir el serial y el PUK de tu SIM.');
+      this.goTo(0, 'activacion');
+      return;
+    }
+    if (this.verified()) { this.goTo(2, 'datos'); return; } // already checked, nothing changed
+
+    const asked = this.checksIdentity();
+    this.loading.set(true);
+    try {
+      const h = this.holder();
+      const result = await this.service.verifyDocument(pass!, h.documentType, h.documentId, asked ? this.issueDate() : '');
+      this.pass.set(result.pass);
+      if (result.verified) {
+        this.holder.update(holder => ({ ...holder, givenName: result.givenName ?? '', familyName: result.familyName ?? '' }));
+        this.verified.set(true);
+      } else if (asked) {
+        // The backend didn't check it after all: the holder types the names.
+        this.identityCheck.set(false);
+        this.documentTouched.set(false);
+        return;
+      }
+      this.goTo(2, 'datos');
+    } catch (error) {
+      this.error.set(activationError(error));
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   async activate(): Promise<void> {
@@ -244,6 +303,9 @@ export class ActivationComponent {
     try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* no storage */ }
     this.pass.set(null);
     this.simDigits.set('');
+    this.identityCheck.set(false);
+    this.verified.set(false);
+    this.issueDate.set('');
     this.holder.set({ ...EMPTY_HOLDER });
     this.addressExtra.set('');
     this.serialSuffix.set('');
@@ -271,6 +333,9 @@ export class ActivationComponent {
     this.holder.set({ ...EMPTY_HOLDER, ...draft.holder });
     this.addressExtra.set(draft.addressExtra ?? '');
     this.simDigits.set(draft.simDigits ?? '');
+    this.identityCheck.set(draft.identityCheck === true);
+    this.verified.set(draft.verified === true);
+    this.issueDate.set(draft.issueDate ?? '');
     if (draft.step === 3 && draft.pass) {
       // Already activated: show the number again.
       this.pass.set(draft.pass);

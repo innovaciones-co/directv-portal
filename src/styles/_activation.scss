@@ -648,6 +648,30 @@
         font-weight: 600;
     }
 
+    // The holder's names as TransUnion returned them (read-only).
+    .verified-name {
+        margin: 0;
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: rgba($green, 0.08);
+        color: $navy;
+        font-weight: 700;
+    }
+
+    .identity-note {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        color: #5b6b7f;
+        font-size: 0.85rem;
+
+        .material-icons {
+            color: $green;
+            font-size: 18px;
+        }
+    }
+
     .checkbox {
         display: flex;
         gap: 10px;

@@ -22,7 +22,7 @@ const GENERIC_ERROR = 'No pudimos activar tu SIM en este momento. Intenta de nue
 export function activationError(error: any): string {
   const body = error?.error;
   const known = ['SIM_NOT_VALID', 'SIM_NOT_FOUND', 'SIM_ALREADY_ACTIVE', 'LINE_LOCKED', 'TOO_MANY_ATTEMPTS',
-    'ACTIVATION_PASS_REQUIRED', 'ACTIVATION_PASS_EXPIRED'];
+    'ACTIVATION_PASS_REQUIRED', 'ACTIVATION_PASS_EXPIRED', 'DOCUMENT_NOT_VERIFIED', 'IDENTITY_CHECK_UNAVAILABLE'];
   if (known.includes(body?.code) && typeof body?.message === 'string') return body.message;
   // Field checks (400) also come with a message meant for the customer.
   if (error?.status === 400 && typeof body?.message === 'string') return body.message;
@@ -46,11 +46,31 @@ export class ActivationService {
   private http = inject(HttpClient);
   private api = `${inject(ConfigService).apiBaseUrl}/api-dtv/activation`;
 
-  /** Serial + PUK → the activation pass. Throws when they don't match or the SIM is active. */
-  async validateSim(iccid: string, puk: string): Promise<string> {
+  /**
+   * Serial + PUK → the activation pass, and whether the ID card is checked with TransUnion in the
+   * next step. Throws when they don't match.
+   */
+  async validateSim(iccid: string, puk: string): Promise<{ pass: string; identityCheck: boolean }> {
     const response = await firstValueFrom(this.http.post<any>(`${this.api}/validateSim`, { iccid, puk }));
     if (!response?.activationPass) throw { error: { message: GENERIC_ERROR } };
-    return response.activationPass;
+    return { pass: response.activationPass, identityCheck: response.identityCheck === true };
+  }
+
+  /**
+   * The ID card with TransUnion (number + issue date). verified: the names came from TransUnion;
+   * otherwise (foreigner ID, or no check) the holder types them. Either way, a new pass.
+   */
+  async verifyDocument(activationPass: string, documentType: string, documentId: string, issueDate: string):
+    Promise<{ verified: boolean; pass: string; givenName?: string; familyName?: string }> {
+    const response = await firstValueFrom(this.http.post<any>(`${this.api}/verifyDocument`, {
+      activationPass, documentType, documentId, issueDate,
+    }));
+    return {
+      verified: response?.verified === true,
+      pass: response?.activationPass || activationPass,
+      givenName: response?.holder?.givenName,
+      familyName: response?.holder?.familyName,
+    };
   }
 
   /** Saves the holder's data and activates the SIM. Throws on failure. */

@@ -112,7 +112,7 @@
                 </span>
             </label>
 
-            @if (error()) {
+            @if (error() && step() === 0) {
             <p class="error-card" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
             }
 
@@ -175,6 +175,28 @@
                         @if (invalid('documentType')) { <span class="form-field__error">Elige el tipo de documento.</span> }
                     </label>
                 </div>
+                @if (checksIdentity()) {
+                <!-- Cédula: checked with TransUnion; the names come from there. -->
+                <div class="form-row">
+                    <label class="form-field" for="issue-date">
+                        <span class="form-field__label">Fecha de expedición</span>
+                        <input id="issue-date" class="form-field__control" [class.form-field__control--error]="invalid('issueDate')"
+                            type="date" [max]="today" [value]="issueDate()" (input)="onIssueDate($any($event.target).value)"
+                            [disabled]="step() > 1">
+                        @if (invalid('issueDate')) { <span class="form-field__error">Escribe la fecha de expedición de tu cédula.</span> }
+                    </label>
+                    @if (verified()) {
+                    <div class="form-field">
+                        <span class="form-field__label">Titular</span>
+                        <p class="verified-name">{{ holder().givenName }} {{ holder().familyName }}</p>
+                    </div>
+                    }
+                </div>
+                <p class="identity-note">
+                    <span class="material-icons" aria-hidden="true">verified_user</span>
+                    Verificamos tu cédula con TransUnion para proteger tu línea.
+                </p>
+                } @else {
                 <div class="form-row">
                     <label class="form-field" for="given-name">
                         <span class="form-field__label">Nombres</span>
@@ -191,17 +213,27 @@
                         @if (invalid('familyName')) { <span class="form-field__error">Escribe tus apellidos.</span> }
                     </label>
                 </div>
+                }
+                @if (error() && step() === 1) {
+                <p class="error-card" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
+                }
             </div>
             @if (step() > 1) {
             <p class="sim-step__ok card__ok">
                 <span class="material-icons" aria-hidden="true">check_circle</span>
-                Documento listo
+                {{ verified() ? 'Cédula verificada' : 'Documento listo' }}
                 <button class="link" type="button" (click)="edit(1)">Cambiar</button>
             </p>
             }
         </div>
         @if (step() === 1) {
-        <button class="btn btn--end" type="submit">Continuar</button>
+        <button class="btn btn--end" type="submit" [disabled]="loading()">
+            @if (loading()) {
+            <span class="spinner" aria-hidden="true"></span> Verificando tu documento...
+            } @else {
+            Continuar
+            }
+        </button>
         }
     </form>
     }
@@ -263,7 +295,7 @@
                             href="/legales/politica_de_tratamiento_de_datos_personales.pdf" target="_blank" rel="noopener">Política de
                             Tratamiento de Datos Personales</a>.</span>
                 </label>
-                @if (error()) {
+                @if (error() && step() === 2) {
                 <p class="error-card" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
                 }
             </div>
