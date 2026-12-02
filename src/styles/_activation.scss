@@ -194,6 +194,9 @@
     // ── Step 1: the SIM ────────────────────────────────────────────────────────
     .sim-step {
         display: grid;
+        // One column the width of the screen: without it the column takes its widest content
+        // (the serial with its prefix) and the page scrolls sideways on phones.
+        grid-template-columns: minmax(0, 1fr);
         gap: 28px;
         margin-bottom: 1.5rem;
         padding: 26px 22px;
