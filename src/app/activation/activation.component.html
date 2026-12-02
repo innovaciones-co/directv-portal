@@ -3,7 +3,11 @@
 <main class="success">
     <span class="success__icon material-icons" aria-hidden="true">mark_email_read</span>
     <h2 class="success__title">¡Tu SIM ha sido activada exitosamente!</h2>
-    <p class="success__description">Tu SIM DIRECTV está activa y lista para usarse.</p>
+    @if (planWarning()) {
+    <p class="error-card" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ planWarning() }}</p>
+    } @else {
+    <p class="success__description">Tu SIM DIRECTV está activa con tu plan <strong>{{ activePlanName() }}</strong>.</p>
+    }
 
     @switch (numberState()) {
     @case ('loading') {
@@ -33,7 +37,6 @@
         ¡Bienvenido a DIRECTV!</p>
 
     <div class="success__actions">
-        <a class="btn" routerLink="/plans">Activa un plan</a>
         <a class="btn btn--secondary" routerLink="/port-on" [state]="portabilityStart()">Inicia una portabilidad</a>
     </div>
     <button class="link" type="button" (click)="activateAnother()">Activar otra SIM</button>
@@ -47,7 +50,7 @@
                 Activación
             </span>
             <h1 class="ph__title">Activa tu SIM <span class="ph__accent">en segundos</span></h1>
-            <p class="ph__lead">Solo necesitarás tus datos personales y el número de tu SIM.</p>
+            <p class="ph__lead">Solo necesitas tu SIM y tu documento de identidad.</p>
         </div>
         <div class="ph__art" aria-hidden="true">
             <span class="ph__glow"></span>
@@ -112,7 +115,7 @@
                 </span>
             </label>
 
-            @if (error()) {
+            @if (error() && step() === 0) {
             <p class="error-card" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
             }
 
@@ -149,128 +152,105 @@
         </div>
     </form>
 
-    <!-- Step 2: document -->
+    <!-- Step 2: the ID card, checked with TransUnion. Nothing personal is asked for or shown. -->
     @if (step() >= 1) {
     <form class="form-wrapper" id="documento" (submit)="$event.preventDefault(); confirmDocument()" novalidate>
         <div class="card" [class.card--done]="step() > 1">
             <h3 class="form-subtitle">Documento de identidad</h3>
             <div class="form-grid">
                 <div class="form-row">
-                    <label class="form-field" for="document-id">
-                        <span class="form-field__label">Documento</span>
-                        <input id="document-id" class="form-field__control" [class.form-field__control--error]="invalid('documentId')"
-                            type="text" inputmode="numeric" autocomplete="off" placeholder="1234567890" maxlength="12"
-                            [value]="holder().documentId" (input)="onDocumentId($any($event.target))" [disabled]="step() > 1">
-                        @if (invalid('documentId')) { <span class="form-field__error">Entre 5 y 12 dígitos, sin puntos.</span> }
-                    </label>
                     <label class="form-field" for="document-type">
                         <span class="form-field__label">Tipo de documento</span>
                         <select id="document-type" class="form-field__control" [class.form-field__control--error]="invalid('documentType')"
-                            (change)="set('documentType', $any($event.target).value)" [disabled]="step() > 1">
-                            <option value="" [selected]="!holder().documentType"></option>
+                            (change)="setDocument('documentType', $any($event.target).value)" [disabled]="step() > 1">
+                            <option value="" [selected]="!document().documentType"></option>
                             @for (option of documentTypes; track option.value) {
-                            <option [value]="option.value" [selected]="holder().documentType === option.value">{{ option.label }}</option>
+                            <option [value]="option.value" [selected]="document().documentType === option.value">{{ option.label }}</option>
                             }
                         </select>
                         @if (invalid('documentType')) { <span class="form-field__error">Elige el tipo de documento.</span> }
                     </label>
+                    <label class="form-field" for="document-id">
+                        <span class="form-field__label">Número de documento</span>
+                        <input id="document-id" class="form-field__control" [class.form-field__control--error]="invalid('documentId')"
+                            type="text" inputmode="numeric" autocomplete="off" placeholder="1234567890" maxlength="12"
+                            [value]="document().documentId" (input)="onDocumentId($any($event.target))" [disabled]="step() > 1">
+                        @if (invalid('documentId')) { <span class="form-field__error">Entre 5 y 12 dígitos, sin puntos.</span> }
+                    </label>
                 </div>
                 <div class="form-row">
-                    <label class="form-field" for="given-name">
-                        <span class="form-field__label">Nombres</span>
-                        <input id="given-name" class="form-field__control" [class.form-field__control--error]="invalid('givenName')"
-                            type="text" autocomplete="given-name" [value]="holder().givenName"
-                            (input)="set('givenName', $any($event.target).value)" [disabled]="step() > 1">
-                        @if (invalid('givenName')) { <span class="form-field__error">Escribe tus nombres.</span> }
-                    </label>
-                    <label class="form-field" for="family-name">
-                        <span class="form-field__label">Apellidos</span>
-                        <input id="family-name" class="form-field__control" [class.form-field__control--error]="invalid('familyName')"
-                            type="text" autocomplete="family-name" [value]="holder().familyName"
-                            (input)="set('familyName', $any($event.target).value)" [disabled]="step() > 1">
-                        @if (invalid('familyName')) { <span class="form-field__error">Escribe tus apellidos.</span> }
+                    <label class="form-field" for="issue-date">
+                        <span class="form-field__label">Fecha de expedición</span>
+                        <input id="issue-date" class="form-field__control" [class.form-field__control--error]="invalid('issueDate')"
+                            type="date" [max]="today" [value]="document().issueDate"
+                            (input)="setDocument('issueDate', $any($event.target).value)" [disabled]="step() > 1">
+                        @if (invalid('issueDate')) { <span class="form-field__error">Escribe la fecha de expedición de tu documento.</span> }
                     </label>
                 </div>
+                <p class="identity-note">
+                    <span class="material-icons" aria-hidden="true">verified_user</span>
+                    Verificamos tu documento con TransUnion para proteger tu línea.
+                </p>
+                @if (error() && step() === 1) {
+                <p class="error-card" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
+                }
             </div>
             @if (step() > 1) {
             <p class="sim-step__ok card__ok">
                 <span class="material-icons" aria-hidden="true">check_circle</span>
-                Documento listo
+                Documento verificado
                 <button class="link" type="button" (click)="edit(1)">Cambiar</button>
             </p>
             }
         </div>
         @if (step() === 1) {
-        <button class="btn btn--end" type="submit">Continuar</button>
+        <button class="btn btn--end" type="submit" [disabled]="loading()">
+            @if (loading()) {
+            <span class="spinner" aria-hidden="true"></span> Verificando tu documento...
+            } @else {
+            Continuar
+            }
+        </button>
         }
     </form>
     }
 
-    <!-- Step 3: data, then activation -->
+    <!-- Step 3: the plan, then activation -->
     @if (step() >= 2) {
-    <form class="form-wrapper" id="datos" (submit)="$event.preventDefault(); activate()" novalidate>
+    <form class="form-wrapper" id="plan" (submit)="$event.preventDefault(); activate()" novalidate>
         <div class="card">
-            <h3 class="form-subtitle">Información personal</h3>
-            <div class="form-grid">
-                <div class="form-row">
-                    <label class="form-field" for="email">
-                        <span class="form-field__label">Correo electrónico</span>
-                        <input id="email" class="form-field__control" [class.form-field__control--error]="invalid('email')"
-                            type="email" autocomplete="email" placeholder="nombre@ejemplo.com" [value]="holder().email"
-                            (input)="set('email', $any($event.target).value)">
-                        @if (invalid('email')) { <span class="form-field__error">Escribe un correo válido.</span> }
-                    </label>
-                    <label class="form-field" for="state">
-                        <span class="form-field__label">Departamento</span>
-                        <select id="state" class="form-field__control" [class.form-field__control--error]="invalid('state')"
-                            (change)="set('state', $any($event.target).value)">
-                            <option value="" [selected]="!holder().state"></option>
-                            @for (state of states; track state) {
-                            <option [value]="state" [selected]="holder().state === state">{{ state }}</option>
-                            }
-                        </select>
-                        @if (invalid('state')) { <span class="form-field__error">Elige el departamento.</span> }
-                    </label>
-                </div>
-                <div class="form-row">
-                    <label class="form-field" for="city">
-                        <span class="form-field__label">Ciudad</span>
-                        <input id="city" class="form-field__control" [class.form-field__control--error]="invalid('city')"
-                            type="text" autocomplete="address-level2" [value]="holder().city"
-                            (input)="set('city', $any($event.target).value)">
-                        @if (invalid('city')) { <span class="form-field__error">Escribe la ciudad.</span> }
-                    </label>
-                    <label class="form-field" for="line1">
-                        <span class="form-field__label">Dirección</span>
-                        <input id="line1" class="form-field__control" [class.form-field__control--error]="invalid('line1')"
-                            type="text" autocomplete="street-address" placeholder="Cra 00 #00-00" [value]="holder().line1"
-                            (input)="set('line1', $any($event.target).value)">
-                        @if (invalid('line1')) { <span class="form-field__error">Escribe tu dirección.</span> }
-                    </label>
-                </div>
-                <div class="form-row">
-                    <label class="form-field" for="address-extra">
-                        <span class="form-field__label">Información complementaria</span>
-                        <input id="address-extra" class="form-field__control" type="text"
-                            placeholder="Conjunto, casa, torre, apartamento, etc." [value]="addressExtra()"
-                            (input)="addressExtra.set($any($event.target).value)">
-                    </label>
-                </div>
-                <label class="checkbox" [class.checkbox--error]="invalid('consent')" for="consent">
-                    <input id="consent" type="checkbox" [checked]="holder().consent" (change)="set('consent', $any($event.target).checked)">
-                    <span>He leído y acepto los <a href="/legales/condiciones_generales_del_servicio_en_modalidad_prepago.pdf"
-                            target="_blank" rel="noopener">Términos y Condiciones</a>, así como la <a
-                            href="/legales/politica_de_tratamiento_de_datos_personales.pdf" target="_blank" rel="noopener">Política de
-                            Tratamiento de Datos Personales</a>.</span>
+            <h3 class="form-subtitle">Elige tu plan</h3>
+            <p class="plan-note">
+                <span class="material-icons" aria-hidden="true">redeem</span>
+                Tu primer plan no tiene costo.
+            </p>
+            <div class="plan-options" role="radiogroup" aria-label="Planes">
+                @for (plan of plans; track plan.code) {
+                <label class="plan-option" [class.plan-option--selected]="planCode() === plan.code" [attr.for]="'plan-' + plan.code">
+                    <input type="radio" name="plan" [id]="'plan-' + plan.code" [value]="plan.code"
+                        [checked]="planCode() === plan.code" (change)="choosePlan(plan.code)">
+                    <span class="plan-option__data">{{ plan.data }}</span>
+                    <span class="plan-option__name">{{ plan.name }}</span>
+                    <span class="plan-option__perks">Minutos y SMS ilimitados · WhatsApp, Facebook e Instagram</span>
+                    <span class="plan-option__price"><s>{{ plan.price }}</s> <b>$0</b> <small>30 días</small></span>
                 </label>
-                @if (error()) {
-                <p class="error-card" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
                 }
             </div>
+            @if (invalid('plan')) { <span class="form-field__error">Elige uno de los planes.</span> }
+            <label class="checkbox" [class.checkbox--error]="invalid('consent')" for="consent">
+                <input id="consent" type="checkbox" [checked]="consent()" (change)="consent.set($any($event.target).checked)">
+                <span>He leído y acepto los <a href="/legales/condiciones_generales_del_servicio_en_modalidad_prepago.pdf"
+                        target="_blank" rel="noopener">Términos y Condiciones</a>, así como la <a
+                        href="/legales/politica_de_tratamiento_de_datos_personales.pdf" target="_blank" rel="noopener">Política de
+                        Tratamiento de Datos Personales</a>.</span>
+            </label>
+            @if (error() && step() === 2) {
+            <p class="error-card" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
+            }
         </div>
         <button class="btn btn--end" type="submit" [disabled]="loading()">
             @if (loading()) {
-            <span class="spinner" aria-hidden="true"></span> Procesando...
+            <span class="spinner" aria-hidden="true"></span> Activando tu SIM...
             } @else {
             Activar SIM
             }

@@ -648,6 +648,99 @@
         font-weight: 600;
     }
 
+    // Step 3: the plans to start with (the first one has no cost).
+    .plan-note {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 14px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: rgba($green, 0.1);
+        color: $green;
+        font-weight: 700;
+        font-size: 0.9rem;
+
+        .material-icons { font-size: 18px; }
+    }
+
+    .plan-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .plan-option {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 16px;
+        border: 2px solid #dbe4ef;
+        border-radius: 16px;
+        background: #fff;
+        cursor: pointer;
+        transition: border-color 0.15s, box-shadow 0.15s;
+
+        input {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            accent-color: $blue;
+        }
+
+        &:hover { border-color: $sky; }
+
+        &--selected {
+            border-color: $blue;
+            box-shadow: 0 6px 18px rgba($blue, 0.18);
+        }
+
+        &__data {
+            color: $navy;
+            font-size: 1.6rem;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        &__name {
+            color: $blue;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        &__perks {
+            color: #5b6b7f;
+            font-size: 0.8rem;
+        }
+
+        &__price {
+            margin-top: 6px;
+            color: #5b6b7f;
+            font-size: 0.85rem;
+
+            b {
+                color: $green;
+                font-size: 1.15rem;
+            }
+        }
+    }
+
+    .identity-note {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        color: #5b6b7f;
+        font-size: 0.85rem;
+
+        .material-icons {
+            color: $green;
+            font-size: 18px;
+        }
+    }
+
     .checkbox {
         display: flex;
         gap: 10px;

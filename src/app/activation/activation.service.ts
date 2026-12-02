@@ -3,18 +3,27 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '../services/config.service';
 
-/** The holder's data the platform keeps for the line. */
-export interface HolderData {
-  givenName: string;
-  familyName: string;
+/** The ID card the holder types: TransUnion checks it; nothing personal comes back. */
+export interface DocumentData {
   documentType: 'ID' | 'foreignID' | '';
   documentId: string;
-  email: string;
-  state: string;
-  city: string;
-  line1: string;
-  consent: boolean;
+  issueDate: string; // yyyy-mm-dd
 }
+
+/** A plan a new SIM can start with (its first one has no cost). code: the platform's tariff id. */
+export interface StartPlan {
+  code: string;
+  name: string;
+  data: string;
+  price: string;
+}
+
+/** The same list the backend accepts (directv-server lib/plans.js). */
+export const START_PLANS: StartPlan[] = [
+  { code: '111003', name: 'DIRECTV MOBILE 55GB', data: '55 GB', price: '$39.900' },
+  { code: '111002', name: 'DIRECTV MOBILE 110GB', data: '110 GB', price: '$59.700' },
+  { code: '111005', name: 'DIRECTV MOBILE 150GB', data: '150 GB', price: '$99.900' },
+];
 
 const GENERIC_ERROR = 'No pudimos activar tu SIM en este momento. Intenta de nuevo en unos minutos o comunícate con la línea de atención 01 8000 423 690.';
 
@@ -22,7 +31,8 @@ const GENERIC_ERROR = 'No pudimos activar tu SIM en este momento. Intenta de nue
 export function activationError(error: any): string {
   const body = error?.error;
   const known = ['SIM_NOT_VALID', 'SIM_NOT_FOUND', 'SIM_ALREADY_ACTIVE', 'LINE_LOCKED', 'TOO_MANY_ATTEMPTS',
-    'ACTIVATION_PASS_REQUIRED', 'ACTIVATION_PASS_EXPIRED'];
+    'ACTIVATION_PASS_REQUIRED', 'ACTIVATION_PASS_EXPIRED', 'DOCUMENT_NOT_VERIFIED', 'IDENTITY_CHECK_UNAVAILABLE',
+    'PLAN_ALREADY_USED', 'PLAN_NOT_ACTIVATED'];
   if (known.includes(body?.code) && typeof body?.message === 'string') return body.message;
   // Field checks (400) also come with a message meant for the customer.
   if (error?.status === 400 && typeof body?.message === 'string') return body.message;
@@ -46,27 +56,23 @@ export class ActivationService {
   private http = inject(HttpClient);
   private api = `${inject(ConfigService).apiBaseUrl}/api-dtv/activation`;
 
-  /** Serial + PUK → the activation pass. Throws when they don't match or the SIM is active. */
+  /** Serial + PUK → the activation pass. Throws when they don't match or the SIM was activated. */
   async validateSim(iccid: string, puk: string): Promise<string> {
     const response = await firstValueFrom(this.http.post<any>(`${this.api}/validateSim`, { iccid, puk }));
     if (!response?.activationPass) throw { error: { message: GENERIC_ERROR } };
     return response.activationPass;
   }
 
-  /** Saves the holder's data and activates the SIM. Throws on failure. */
-  async activate(activationPass: string, holder: HolderData): Promise<void> {
-    const response = await firstValueFrom(this.http.put<any>(`${this.api}/activate`, {
-      activationPass,
-      holder: {
-        givenName: holder.givenName.trim(),
-        familyName: holder.familyName.trim(),
-        documentType: holder.documentType,
-        documentId: holder.documentId,
-        email: holder.email.trim(),
-        consent: holder.consent,
-      },
-      address: { state: holder.state, city: holder.city.trim(), line1: holder.line1.trim() },
-    }));
+  /** The ID card checked with TransUnion → a new pass (with the holder's data sealed in it). */
+  async verifyDocument(activationPass: string, document: DocumentData): Promise<string> {
+    const response = await firstValueFrom(this.http.post<any>(`${this.api}/verifyDocument`, { activationPass, ...document }));
+    if (!response?.verified || !response?.activationPass) throw { error: { message: GENERIC_ERROR } };
+    return response.activationPass;
+  }
+
+  /** Activates the SIM with the chosen plan. Throws on failure (PLAN_NOT_ACTIVATED: SIM active, plan not). */
+  async activate(activationPass: string, planCode: string): Promise<void> {
+    const response = await firstValueFrom(this.http.put<any>(`${this.api}/activate`, { activationPass, planCode, consent: true }));
     if (response?.responseCode != null && Number(response.responseCode) !== 0) throw response;
   }
 
