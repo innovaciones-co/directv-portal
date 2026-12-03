@@ -48,6 +48,8 @@ export interface CustomerData {
 // Errors the portability platform answers with, said so a customer understands them.
 const PLATFORM_ERRORS: Record<number, string> = {
   1020080013: 'Ya hay una portabilidad en curso para este número o ya se pidió el máximo de códigos NIP permitidos. Si ya te llegó el NIP, continúa con "Ya tengo mi NIP".',
+  // Asking for the NIP again answers this when the number is being brought to another SIM.
+  1020080011: 'Parece que este número ya tiene una portabilidad en curso con otra SIM. Prueba con otro número o comunícate con la línea de atención 01 8000 423 690.',
   1020080014: 'No pudimos validar los datos del titular del número.',
   1037000001: 'No encontramos una línea DIRECTV con estos datos.',
   1024020001: 'El servicio de portabilidad no está disponible en este momento. Intenta de nuevo en unos minutos.',
