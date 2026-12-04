@@ -91,11 +91,11 @@
                 <label class="flow-field" for="document-id">
                     <span class="flow-field__label">Número de documento</span>
                     <input id="document-id" class="flow-input flow-input--digits" [class.flow-input--error]="invalid('documentId')"
-                        type="text" [attr.inputmode]="form().documentType === 'PASSPORT' ? 'text' : 'numeric'" autocomplete="off"
+                        type="text" inputmode="numeric" autocomplete="off"
                         placeholder="Sin puntos" maxlength="15" [value]="form().documentId"
                         (input)="onDigits('documentId', $any($event.target), 15)">
                     @if (invalid('documentId')) {
-                    <span class="flow-help"><span class="flow-error">Entre 5 y 15 caracteres, sin puntos ni guiones.</span></span>
+                    <span class="flow-help"><span class="flow-error">Entre 5 y 15 números, sin puntos ni guiones.</span></span>
                     }
                 </label>
 

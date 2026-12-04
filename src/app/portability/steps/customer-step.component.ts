@@ -44,7 +44,6 @@ export class CustomerStepComponent implements OnInit {
   readonly documentTypes = [
     { label: 'Cédula', value: 'ID' },
     { label: 'Cédula de extranjería', value: 'FOREIGN_ID' },
-    { label: 'Pasaporte', value: 'PASSPORT' },
   ];
 
   readonly tomorrow = isoDay(1);
@@ -65,9 +64,9 @@ export class CustomerStepComponent implements OnInit {
       nip: /^[0-9]{5}$/.test(f.nip),
       portinDate: !!f.portinDate && f.portinDate >= this.tomorrow,
       fullName: f.fullName.trim().split(/\s+/).length >= 2,
-      // A draft saved before could still bring NIT, which is no longer offered.
+      // A draft saved before could still bring NIT or passport, which are no longer offered.
       documentType: this.documentTypes.some(t => t.value === f.documentType),
-      documentId: f.documentType === 'PASSPORT' ? /^[A-Za-z0-9]{5,15}$/.test(f.documentId) : /^[0-9]{5,15}$/.test(f.documentId),
+      documentId: /^[0-9]{5,15}$/.test(f.documentId),
       documentIssueDate: !!f.documentIssueDate && f.documentIssueDate < this.today,
       address: f.address.trim().length >= 5,
     };
@@ -104,12 +103,6 @@ export class CustomerStepComponent implements OnInit {
   }
 
   onDigits(field: 'nip' | 'documentId', input: HTMLInputElement, max: number): void {
-    if (field === 'documentId' && this.form().documentType === 'PASSPORT') {
-      const value = input.value.replace(/[^A-Za-z0-9]/g, '').slice(0, max).toUpperCase();
-      input.value = value;
-      this.set(field, value);
-      return;
-    }
     this.set(field, onlyDigits(input, max));
   }
 

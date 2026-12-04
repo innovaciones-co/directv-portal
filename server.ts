@@ -23,6 +23,10 @@ export function app(): express.Express {
   server.get('**', express.static(browserDistFolder, {
     maxAge: '1y',
     index: 'index.html',
+    // Pages are checked on every visit, or customers keep seeing the version they first opened.
+    setHeaders: (res, path) => {
+      if (path.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+    },
   }));
 
   // All regular routes use the Angular engine
