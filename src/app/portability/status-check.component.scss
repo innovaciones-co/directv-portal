@@ -1,0 +1,39 @@
+// The form uses the global flow-* styles (src/styles/_flow-form.scss).
+.result {
+    --tone: #0072C6;
+    display: flex;
+    gap: 16px;
+    margin-bottom: 18px;
+    padding: 20px;
+    border: 1.5px solid var(--tone);
+    border-radius: 20px;
+    background: #fff;
+    color: #4d5b6b;
+
+    p { margin: 0; }
+
+    &--done { --tone: #12805c; }
+    &--failed { --tone: #c62828; }
+    &--none { --tone: #5f6b7a; }
+}
+
+.result__icon {
+    flex-shrink: 0;
+    font-size: 40px;
+    color: var(--tone);
+}
+
+.result__eyebrow {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.result .result__title {
+    margin: 2px 0 6px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #053261;
+}

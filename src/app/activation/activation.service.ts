@@ -18,11 +18,9 @@ export interface StartPlan {
   price: string;
 }
 
-/** The same list the backend accepts (directv-server lib/plans.js). */
+/** The same list the backend accepts (directv-server lib/plans.js): only the 55 GB plan has its first month free. */
 export const START_PLANS: StartPlan[] = [
   { code: '111003', name: 'DIRECTV MOBILE 55GB', data: '55 GB', price: '$39.900' },
-  { code: '111002', name: 'DIRECTV MOBILE 110GB', data: '110 GB', price: '$59.700' },
-  { code: '111005', name: 'DIRECTV MOBILE 150GB', data: '150 GB', price: '$99.900' },
 ];
 
 const GENERIC_ERROR = 'No pudimos activar tu SIM en este momento. Intenta de nuevo en unos minutos o comunícate con la línea de atención 01 8000 423 690.';

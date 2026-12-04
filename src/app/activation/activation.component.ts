@@ -24,6 +24,9 @@ const EMPTY_DOCUMENT: DocumentData = { documentType: '', documentId: '', issueDa
 export const ICCID_PREFIX = '8957777200232';
 export const SERIAL_SUFFIX_LENGTH = 6;
 
+// With a single plan there's nothing to choose.
+const ONLY_PLAN = START_PLANS.length === 1 ? START_PLANS[0].code : '';
+
 type Field = keyof DocumentData | 'plan' | 'consent';
 
 /**
@@ -78,7 +81,7 @@ export class ActivationComponent {
   documentTouched = signal(false);
 
   // Step 3: the plan
-  planCode = signal('');
+  planCode = signal(ONLY_PLAN);
   consent = signal(false);
   planTouched = signal(false);
   readonly activePlanName = computed(() => this.plans.find(p => p.code === this.planCode())?.name ?? '');
@@ -268,7 +271,7 @@ export class ActivationComponent {
     this.document.set({ ...EMPTY_DOCUMENT });
     this.serialSuffix.set('');
     this.puk.set('');
-    this.planCode.set('');
+    this.planCode.set(ONLY_PLAN);
     this.consent.set(false);
     this.simTouched.set(false);
     this.documentTouched.set(false);
@@ -292,7 +295,7 @@ export class ActivationComponent {
     try { draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return; }
     if (!draft) return;
     this.simDigits.set(draft.simDigits ?? '');
-    this.planCode.set(draft.planCode ?? '');
+    if (this.plans.some(p => p.code === draft!.planCode)) this.planCode.set(draft.planCode);
     this.document.set({ ...EMPTY_DOCUMENT, documentType: draft.documentType ?? '' });
     if (draft.step === 3 && draft.pass) {
       // Already activated: show the number again.

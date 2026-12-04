@@ -1,0 +1,64 @@
+<form class="flow-step" (submit)="$event.preventDefault(); submit()" novalidate>
+    <div>
+        <h2 class="flow-step__title">Consulta tu portabilidad</h2>
+        <p class="flow-step__hint">Con tu número DIRECTV y la cédula con la que activaste tu SIM.</p>
+
+        <div class="flow-grid">
+            <label class="flow-field" for="status-number">
+                <span class="flow-field__label"><span class="material-icons" aria-hidden="true">phone_iphone</span> Tu número DIRECTV</span>
+                <span class="flow-affix" [class.flow-affix--error]="touched() && !numberOk()">
+                    <span class="flow-affix__prefix">+57</span>
+                    <input id="status-number" class="flow-affix__input flow-input--digits" type="text" inputmode="numeric"
+                        autocomplete="off" placeholder="3__ ___ ____" maxlength="13" [value]="number()"
+                        (input)="onNumber($any($event.target))">
+                </span>
+                <span class="flow-help">
+                    @if (touched() && !numberOk()) {
+                    <span class="flow-error">Escribe los 10 dígitos; empieza por 3.</span>
+                    } @else {
+                    <span>El que te dieron con tu SIM</span>
+                    <span class="flow-count">{{ number().length }} de 10</span>
+                    }
+                </span>
+            </label>
+
+            <label class="flow-field" for="status-document">
+                <span class="flow-field__label"><span class="material-icons" aria-hidden="true">badge</span> Número de cédula</span>
+                <input id="status-document" class="flow-input flow-input--digits" [class.flow-input--error]="touched() && !documentOk()"
+                    type="text" inputmode="numeric" autocomplete="off" placeholder="Sin puntos" maxlength="20"
+                    [value]="documentId()" (input)="onDocument($any($event.target))">
+                <span class="flow-help">
+                    @if (touched() && !documentOk()) {
+                    <span class="flow-error">Entre 5 y 15 números, sin puntos.</span>
+                    } @else {
+                    <span>La del titular de la línea</span>
+                    }
+                </span>
+            </label>
+        </div>
+
+        @if (error()) {
+        <p class="flow-alert" role="alert"><span class="material-icons" aria-hidden="true">error_outline</span>{{ error() }}</p>
+        }
+
+        <button class="flow-button" type="submit" [disabled]="loading()">
+            @if (loading()) {
+            <span class="flow-spinner" aria-hidden="true"></span> Consultando...
+            } @else {
+            Consultar
+            }
+        </button>
+    </div>
+</form>
+
+@if (result(); as r) {
+<section class="result result--{{ r.tone }}" aria-live="polite">
+    <span class="result__icon material-icons" aria-hidden="true">{{ r.icon }}</span>
+    <div>
+        <p class="result__eyebrow">Estado de tu portabilidad</p>
+        <p class="result__title">{{ r.title }}</p>
+        @if (r.text) { <p>{{ r.text }}</p> }
+        @if (r.date) { <p>Fecha programada: <strong>{{ r.date }}</strong></p> }
+    </div>
+</section>
+}

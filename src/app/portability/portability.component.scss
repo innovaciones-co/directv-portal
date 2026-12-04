@@ -38,6 +38,36 @@ a[href^='tel:'] {
     line-height: 1.5;
 }
 
+.page__tabs {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto 24px;
+    padding: 4px;
+    border-radius: 999px;
+    background: #eaf1f8;
+}
+
+.page__tab {
+    min-height: 44px;
+    padding: 0 18px;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: #053261;
+    font: inherit;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+        background: #0072C6;
+        color: #fff;
+    }
+}
+
 .page__step {
     animation: step-in 0.35s ease-out;
 }

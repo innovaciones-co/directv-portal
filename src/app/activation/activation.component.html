@@ -219,10 +219,10 @@
     @if (step() >= 2) {
     <form class="form-wrapper" id="plan" (submit)="$event.preventDefault(); activate()" novalidate>
         <div class="card">
-            <h3 class="form-subtitle">Elige tu plan</h3>
+            <h3 class="form-subtitle">{{ plans.length > 1 ? 'Elige tu plan' : 'Tu plan' }}</h3>
             <p class="plan-note">
                 <span class="material-icons" aria-hidden="true">redeem</span>
-                Tu primer plan no tiene costo.
+                Tu primer mes no tiene costo.
             </p>
             <div class="plan-options" role="radiogroup" aria-label="Planes">
                 @for (plan of plans; track plan.code) {

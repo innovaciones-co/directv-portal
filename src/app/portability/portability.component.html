@@ -6,7 +6,12 @@
             activa y la SIM de tu operador actual en un celular encendido.</p>
     </header>
 
-    @if (sent(); as done) {
+    <div class="page__tabs" role="group" aria-label="Portabilidad">
+        <button type="button" class="page__tab" [attr.aria-pressed]="view() === 'new'" (click)="view.set('new')">Nueva portabilidad</button>
+        <button type="button" class="page__tab" [attr.aria-pressed]="view() === 'status'" (click)="view.set('status')">Consultar portabilidad</button>
+    </div>
+
+    @if (view() === 'new' && sent(); as done) {
     <section class="flow-step done" aria-live="polite">
         <span class="done__icon material-icons" aria-hidden="true">check_circle</span>
         <h2 class="flow-step__title">¡Solicitud enviada!</h2>
@@ -16,9 +21,12 @@
             llama a la línea de atención <a href="tel:018000423690">01 8000 423 690</a>.</p>
         <div class="flow-actions">
             <a class="flow-button" routerLink="/home">Volver al inicio</a>
+            <button class="flow-link" type="button" (click)="view.set('status')">Consultar mi portabilidad</button>
             <button class="flow-link" type="button" (click)="restart()">Portar otro número</button>
         </div>
     </section>
+    } @else if (view() === 'status') {
+    <dtv-status-check [initial]="sim()?.directvNumber ?? ''" />
     } @else {
     <ol class="flow-steps" aria-label="Progreso de tu portabilidad">
         @for (name of steps; track name; let i = $index) {

@@ -44,6 +44,13 @@ export interface CustomerData {
   address: string;
 }
 
+/** How a port-in is going. state: the platform's name for it, or null when there's none. */
+export interface PortStatus {
+  state: string | null;
+  portingDate: string | null;
+  errorCode: string | null;
+}
+
 // Errors the portability platform answers with, said so a customer understands them.
 const PLATFORM_ERRORS: Record<number, string> = {
   1020080013: 'Ya hay una portabilidad en curso para este número o ya se pidió el máximo de códigos NIP permitidos. Si ya te llegó el NIP, continúa con "Ya tengo mi NIP".',
@@ -59,7 +66,7 @@ const GENERIC_ERROR = 'No pudimos procesar tu solicitud. Intenta de nuevo en uno
 
 // The backend's own refusals (attempt limits, SIM proof missing or expired): its message is
 // already written for the customer.
-const BACKEND_CODES = ['TOO_MANY_ATTEMPTS', 'LINE_LOCKED', 'PORT_PASS_REQUIRED', 'PORT_PASS_EXPIRED'];
+const BACKEND_CODES = ['TOO_MANY_ATTEMPTS', 'LINE_LOCKED', 'PORT_PASS_REQUIRED', 'PORT_PASS_EXPIRED', 'PORTABILITY_NOT_FOUND'];
 
 /** A customer-facing message for a failed call: never the platform's technical text. */
 export function portabilityError(error: any): string {
@@ -121,6 +128,13 @@ export class PortabilityService {
       portPass: sim.portPass,
     }));
     if (Number(response?.responseCode) !== 0) throw response;
+  }
+
+  /** The port-in of that DIRECTV line; its owner's document proves who asks. Throws on failure. */
+  status(directvNumber: string, documentId: string): Promise<PortStatus> {
+    return firstValueFrom(
+      this.http.post<PortStatus>(`${this.api}/portabilityStatus`, { phoneNumber: '57' + directvNumber, documentId })
+    );
   }
 
   /** Sends the port-in request. Throws on failure. */

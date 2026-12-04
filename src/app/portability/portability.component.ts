@@ -5,6 +5,7 @@ import { CustomerData, DonorData, SimData, portPassValid } from './portability.s
 import { SimStepComponent } from './steps/sim-step.component';
 import { DonorStepComponent } from './steps/donor-step.component';
 import { CustomerStepComponent } from './steps/customer-step.component';
+import { StatusCheckComponent } from './status-check.component';
 import { formatPhone } from './digits';
 
 // What the customer entered so far, so going back a step or reloading the page loses nothing.
@@ -22,7 +23,7 @@ interface Draft {
 @Component({
   selector: 'app-portability',
   standalone: true,
-  imports: [RouterLink, SimStepComponent, DonorStepComponent, CustomerStepComponent],
+  imports: [RouterLink, SimStepComponent, DonorStepComponent, CustomerStepComponent, StatusCheckComponent],
   templateUrl: './portability.component.html',
   styleUrl: './portability.component.scss',
   // The draft is read in the browser only: the server's (empty) first step isn't reused.
@@ -32,6 +33,7 @@ export class PortabilityComponent {
   private browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   readonly steps = ['Tu SIM DIRECTV', 'Número a traer', 'Autoriza'];
+  view = signal<'new' | 'status'>('new');
   step = signal(0);
   sim = signal<SimData | null>(null);
   donor = signal<DonorData | null>(null);
