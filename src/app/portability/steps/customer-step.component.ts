@@ -21,7 +21,7 @@ function tomorrowLabel(): string {
 }
 
 const EMPTY: CustomerData = {
-  nip: '', portinDate: '', subscriberType: 'NATURAL', fullName: '', documentType: '', documentId: '',
+  nip: '', portinDate: '', fullName: '', documentType: '', documentId: '',
   documentIssueDate: '', address: '',
 };
 
@@ -41,14 +41,9 @@ export class CustomerStepComponent implements OnInit {
   draftChange = output<Partial<CustomerData>>();
   done = output<CustomerData>();
 
-  readonly holderTypes = [
-    { label: 'Persona', value: 'NATURAL' as const },
-    { label: 'Empresa', value: 'COMPANY' as const },
-  ];
   readonly documentTypes = [
     { label: 'Cédula', value: 'ID' },
     { label: 'Cédula de extranjería', value: 'FOREIGN_ID' },
-    { label: 'NIT', value: 'NIT' },
     { label: 'Pasaporte', value: 'PASSPORT' },
   ];
 
@@ -69,10 +64,9 @@ export class CustomerStepComponent implements OnInit {
     return {
       nip: /^[0-9]{5}$/.test(f.nip),
       portinDate: !!f.portinDate && f.portinDate >= this.tomorrow,
-      subscriberType: !!f.subscriberType,
-      // A person writes name and surname; a company, its name.
-      fullName: f.subscriberType === 'COMPANY' ? f.fullName.trim().length >= 3 : f.fullName.trim().split(/\s+/).length >= 2,
-      documentType: !!f.documentType,
+      fullName: f.fullName.trim().split(/\s+/).length >= 2,
+      // A draft saved before could still bring NIT, which is no longer offered.
+      documentType: this.documentTypes.some(t => t.value === f.documentType),
       documentId: f.documentType === 'PASSPORT' ? /^[A-Za-z0-9]{5,15}$/.test(f.documentId) : /^[0-9]{5,15}$/.test(f.documentId),
       documentIssueDate: !!f.documentIssueDate && f.documentIssueDate < this.today,
       address: f.address.trim().length >= 5,

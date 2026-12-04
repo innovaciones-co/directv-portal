@@ -37,7 +37,6 @@ export interface DonorData {
 export interface CustomerData {
   nip: string;
   portinDate: string;      // YYYY-MM-DD
-  subscriberType: 'NATURAL' | 'COMPANY' | '';
   fullName: string;
   documentType: string;
   documentId: string;
@@ -126,7 +125,8 @@ export class PortabilityService {
 
   /** Sends the port-in request. Throws on failure. */
   async submit(sim: SimData, donor: DonorData, customer: CustomerData): Promise<void> {
-    // The port happens at night: the chosen day, 9:00 a.m. Colombia, as the portal always sent it.
+    // The port happens in the early morning. The request carries the chosen day at 9:00 a.m. Colombia,
+    // as the portal always sent it.
     const requestedFutureDate = new Date(`${customer.portinDate}T09:00:00-05:00`).toISOString();
 
     const response = await firstValueFrom(this.http.put<any>(`${this.api}/portInRequest`, {
@@ -137,7 +137,7 @@ export class PortabilityService {
       newMsisdn: '57' + donor.donorNumber,
       recipientOperator: '00018',
       requestedFutureDate,
-      subscriberType: customer.subscriberType,
+      subscriberType: 'NATURAL', // companies can't port in
       transparentData: {
         subscriberIdentityType: customer.documentType,
         subscriberIdentity: customer.documentId,
